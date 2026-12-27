@@ -7,6 +7,7 @@ import {
   ARTIFACT_SPACE,
   ARTIFACT_TYPE,
 } from "../artifact-theme.mjs";
+import { documentFonts } from "./font-subset.mjs";
 import { mountShell } from "./client.mjs";
 import { label, localeName, shellDictionary, SUPPORTED_LOCALES } from "./locales.mjs";
 import { embeddedJson, escapeHtml } from "./text.mjs";
@@ -188,13 +189,14 @@ export function renderDocument({
   printIdentity = [],
   alternateLocale,
   fonts,
+  editableText = false,
 }) {
   if (!SUPPORTED_LOCALES.includes(locale)) throw new RangeError(`Unsupported Hope locale: ${locale}`);
   if (!THEMES.includes(theme)) throw new RangeError(`Unsupported Hope theme: ${theme}`);
   const dictionary = shellDictionary(locale);
   const assets = bundledAssets();
   const localeHtml = localeMenu(alternateLocale, locale, dictionary);
-  const styleSource = [fontCss(fonts ?? assets.fonts), scaleCss(), themeCss(colors), assets.css, ...styles].join("\n");
+  const rules = [scaleCss(), themeCss(colors), assets.css, ...styles].join("\n");
   const scriptSource = [`(${mountShell.toString()})();`, ...scripts].join("\n");
   const themeAttribute = theme === "system" ? "" : ` data-theme="${theme}"`;
   const brand = `<span class="brand-product">${escapeHtml(identity.product)}</span><span class="brand-separator">/</span><span class="brand-record">${escapeHtml(identity.record)}</span>`;
@@ -202,18 +204,7 @@ export function renderDocument({
   // Omit empty slots entirely so the document has no blank, indented lines.
   const lines = (...items) => items.filter(Boolean).join("\n");
   const printHeader = printIdentity.length === 0 ? "" : `<header class="print-identity"><strong>${escapeHtml(identity.product)} / ${escapeHtml(identity.record)}</strong>${printIdentity.map((item) => `<span>${item}</span>`).join("")}</header>`;
-  return `${lines(
-    "<!doctype html>",
-    `<html lang="${locale}"${themeAttribute}>`,
-    "<head>",
-    '  <meta charset="utf-8">',
-    '  <meta name="viewport" content="width=device-width,initial-scale=1">',
-    ...headMeta.map(([name, content]) => `  <meta name="${escapeHtml(name)}" content="${escapeHtml(content)}">`),
-    `  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'sha256-${hashSource(styleSource)}'; script-src 'sha256-${hashSource(scriptSource)}'">`,
-    `  <link rel="icon" type="image/png" sizes="128x128" href="data:image/png;base64,${assets.icon.toString("base64")}">`,
-    `  <title>${escapeHtml(title)} · Hope ${escapeHtml(identity.name)}</title>`,
-    `  <style>${styleSource}</style>`,
-    "</head>",
+  const body = lines(
     "<body>",
     `  <a class="skip" href="#${escapeHtml(skip.target)}">${escapeHtml(skip.label)}</a>`,
     '  <div class="layout">',
@@ -250,6 +241,22 @@ export function renderDocument({
     `  <script>${scriptSource}</script>`,
     "</body>",
     "</html>",
+  );
+  const faces = fonts ?? documentFonts(assets.fonts, body, rules, editableText);
+  const styleSource = [fontCss(faces), rules].join("\n");
+  return `${lines(
+    "<!doctype html>",
+    `<html lang="${locale}"${themeAttribute}>`,
+    "<head>",
+    '  <meta charset="utf-8">',
+    '  <meta name="viewport" content="width=device-width,initial-scale=1">',
+    ...headMeta.map(([name, content]) => `  <meta name="${escapeHtml(name)}" content="${escapeHtml(content)}">`),
+    `  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'sha256-${hashSource(styleSource)}'; script-src 'sha256-${hashSource(scriptSource)}'">`,
+    `  <link rel="icon" type="image/png" sizes="128x128" href="data:image/png;base64,${assets.icon.toString("base64")}">`,
+    `  <title>${escapeHtml(title)} · Hope ${escapeHtml(identity.name)}</title>`,
+    `  <style>${styleSource}</style>`,
+    "</head>",
+    body,
   )}\n`;
 }
 

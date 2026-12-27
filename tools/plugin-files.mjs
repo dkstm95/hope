@@ -13,6 +13,7 @@ export const staticPluginFiles = Object.freeze([
   "plugins/hope/assets/artifact-theme.mjs",
   "plugins/hope/assets/artifact-shell/client.mjs",
   "plugins/hope/assets/artifact-shell/document.mjs",
+  "plugins/hope/assets/artifact-shell/font-subset.mjs",
   "plugins/hope/assets/artifact-shell/locales.mjs",
   "plugins/hope/assets/artifact-shell/locales/en-US/shell.json",
   "plugins/hope/assets/artifact-shell/locales/ko-KR/shell.json",

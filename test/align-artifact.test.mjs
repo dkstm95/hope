@@ -382,6 +382,7 @@ test("renderer is deterministic, self-contained, and keeps authored text inert",
   const second = renderAlignArtifact(record, options);
 
   assert.equal(first, second);
+  assert.ok(Buffer.byteLength(first) < 1_000_000, "small Align record should stay under 1 MB");
   assert.match(first, /<span class="brand-product">ALIGN<\/span><span class="brand-separator">\/<\/span><span class="brand-record">SPEC-001<\/span>/u);
   assert.match(
     first,

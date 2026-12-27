@@ -289,6 +289,12 @@ test("desktop and mobile keep wide content inside the document", async ({ page }
     if (/^https?:/u.test(request.url())) remoteRequests.push(request.url());
   });
   await openArtifact(page, viewports.desktop);
+  const fontStates = await page.evaluate(async () => {
+    const faces = [...document.fonts];
+    await Promise.all(faces.map((face) => face.load()));
+    return faces.map((face) => face.status);
+  });
+  expect(fontStates).toEqual(["loaded", "loaded", "loaded"]);
   await expect(page.locator(".claim-meta")).toHaveCount(0);
   await expect(page.locator("#core-change .claim-basis")).toHaveCount(0);
   const microworldInstruction = page.locator(".microworld > header > p").filter({
@@ -1503,6 +1509,10 @@ test("the offline artifact remains readable without JavaScript", async ({ browse
     const evidenceMarker = quizAnswer.locator(".evidence-marker").first();
     await expect(evidenceMarker).toBeVisible();
     const evidenceTargetId = (await evidenceMarker.getAttribute("href")).slice(1);
+    // The answer slides into place after the native disclosure opens.
+    await expect.poll(() => quizAnswer.evaluate((element) =>
+      element.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"),
+    )).toBe(false);
     await evidenceMarker.click();
     await expect(page).toHaveURL(new RegExp(`#${evidenceTargetId}$`, "u"));
     await expect(page.locator("#evidence-references")).toHaveAttribute("open", "");

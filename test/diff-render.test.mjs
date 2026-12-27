@@ -63,7 +63,8 @@ test("rendering is byte-identical and keeps untrusted content inert", async () =
     renderReview(review),
     renderReview(review),
   ]);
-  assert.equal(first.rendererVersion, 25);
+  assert.equal(first.rendererVersion, 26);
+  assert.ok(first.bytes.length < 1_000_000, "small Diff review should stay under 1 MB");
   assert.equal(first.designVersion, 29);
   assert.deepEqual(first.bytes, second.bytes);
   const html = first.bytes.toString("utf8");
@@ -508,6 +509,9 @@ test("quiz responses stay visually unlabeled and separate from the answer", asyn
   }));
   const review = validateAnalysis(analysis, snapshot, { runId });
   const html = (await renderReview(review)).bytes.toString("utf8");
+
+  const bodyFont = await readFile(new URL("../plugins/hope/assets/fonts/HopeSansMedium.woff2", import.meta.url));
+  assert.ok(html.includes(bodyFont.toString("base64")), "free-form answers need the full body font");
 
   // Each question stays visible as its own card; only the answer is folded.
   assert.equal((html.match(/<article class="quiz-question"/gu) ?? []).length, 3);
