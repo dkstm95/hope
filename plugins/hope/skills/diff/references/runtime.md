@@ -43,9 +43,11 @@ snapshot. Binary, oversized, symlinked, and other special entries keep only
 metadata. The local source reads Git objects for the merge base and working
 files without following a symlink in any path component. It disables
 `core.fsmonitor`, external diff, and text conversion; treats paths literally;
-validates `--base` as a commit before use; and builds each patch with an
-isolated `git diff --no-index` over the exact bytes that passed redaction, so
-no repository configuration or code runs on that text.
+validates `--base` as a commit before use; and batches base blobs by byte size.
+It runs isolated `git diff --no-index` on numbered pairs of files containing
+only the text that passed redaction. It checks patch boundaries and order
+before assigning patches to paths. If a batch fails, it retries each pair
+separately. A cleanup failure stops capture immediately.
 
 Validation rejects malformed, ungrounded, duplicate, or over-budget authored
 data where the scripts can decide that deterministically. Meaning,

@@ -9,12 +9,13 @@ import { promisify } from "node:util";
 import { BASE_LIMITS, CONTRACT_VERSION, LIMITS } from "./constants.mjs";
 import { digestJson } from "./hash.mjs";
 import { parsePatch } from "./patch.mjs";
-import { diffText } from "./reconstruct-patch.mjs";
+import { diffTextPairs } from "./reconstruct-patch.mjs";
 import { redactionKind } from "./redact.mjs";
 import { cleanText, containsBidiControl, unavailableReason } from "./text.mjs";
 
 const execFile = promisify(execFileCallback);
 const GIT_TIMEOUT_MS = 30_000;
+const FINGERPRINT_CONCURRENCY = 8;
 const statuses = { A: "added", D: "removed", M: "modified", T: "changed" };
 
 class RetryableLocalAccessError extends Error {}
@@ -31,11 +32,17 @@ function gitEnvironment() {
   return { ...env, GIT_LITERAL_PATHSPECS: "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" };
 }
 
-async function git(cwd, args, { encoding = "utf8", exec = execFile, maxBuffer = 16 * 1024 * 1024 } = {}) {
+async function git(cwd, args, { encoding = "utf8", exec = execFile, input, maxBuffer = 16 * 1024 * 1024 } = {}) {
   try {
-    const { stdout } = await exec("git", ["-c", "core.fsmonitor=false", "-c", "core.quotePath=false", ...args], {
+    const result = exec("git", ["-c", "core.fsmonitor=false", "-c", "core.quotePath=false", ...args], {
       cwd, encoding, env: gitEnvironment(), maxBuffer, shell: false, timeout: GIT_TIMEOUT_MS,
     });
+    if (input !== undefined && result.child.stdin) {
+      // A failed child may close stdin early. Check the exit status and every response below.
+      result.child.stdin.on("error", () => {});
+      result.child.stdin.end(input);
+    }
+    const { stdout } = await result;
     return stdout;
   } catch (error) {
     const failure = new Error(`git ${args[0]} failed${error?.code === "ENOENT" ? ": Git is not installed" : ""}`, { cause: error });
@@ -124,7 +131,7 @@ async function baseEntries(root, revision, paths, options) {
   return entries;
 }
 
-async function readBaseFile(root, entry, options) {
+function baseMetadata(entry) {
   if (!entry) return { state: "absent" };
   if (entry.mode === "160000" || entry.mode === "120000" || entry.type !== "blob") {
     const kind = entry.mode === "160000" ? "submodule" : entry.mode === "120000" ? "symlink" : entry.type;
@@ -133,6 +140,11 @@ async function readBaseFile(root, entry, options) {
   if (entry.size > LIMITS.safeBodyBytes) {
     return { reason: unavailableReason("safe-size-limit"), reasonKind: "safe-size-limit", state: "oversized" };
   }
+}
+
+async function readBaseFile(root, entry, options) {
+  const metadata = baseMetadata(entry);
+  if (metadata) return metadata;
   return { bytes: await git(root, ["cat-file", "blob", entry.oid], { ...options, encoding: "buffer" }), state: "bytes" };
 }
 
@@ -200,7 +212,11 @@ async function pathFingerprint(root, path) {
 /** A digest of each captured path's current working-tree bytes, used to detect later edits. */
 export async function workingTreeDigest(root, paths) {
   const entries = [];
-  for (const path of [...paths].sort()) entries.push([path, await pathFingerprint(root, path)]);
+  const sorted = [...paths].sort();
+  for (let i = 0; i < sorted.length; i += FINGERPRINT_CONCURRENCY) {
+    const group = sorted.slice(i, i + FINGERPRINT_CONCURRENCY);
+    entries.push(...await Promise.all(group.map(async (path) => [path, await pathFingerprint(root, path)])));
+  }
   return digestJson(entries);
 }
 
@@ -216,42 +232,126 @@ async function commitTitles(root, mergeBase, options) {
   return commits.reverse();
 }
 
-async function collectFile(root, path, change, base, options) {
-  const record = { additions: change.additions ?? 0, deletions: change.deletions ?? 0, path, providerStatus: change.providerStatus };
-  const unavailableFile = (bodyState, reasonKind, reason = unavailableReason(reasonKind)) => ({ ...record, bodyReason: reason, bodyReasonKind: reasonKind, bodyState });
-  const privateKind = redactionKind(path, []);
-  if (privateKind) return { file: unavailableFile("redacted", privateKind), bytes: 0 };
-  if (change.binary) return { file: unavailableFile("metadata-only", "invalid-text"), bytes: 0 };
-  const [before, after] = await Promise.all([
-    change.providerStatus === "added" ? { state: "absent" } : readBaseFile(root, base.get(path), options).then(asText),
-    change.providerStatus === "removed" ? { state: "absent" } : readWorkingFile(root, path).then(asText),
-  ]);
-  const texts = [before.text, after.text].filter((text) => text !== undefined);
-  const redaction = redactionKind(path, texts);
-  if (redaction) return { file: unavailableFile("redacted", redaction), bytes: 0 };
-  const unavailable = [before, after].find((item) => !["text", "absent"].includes(item.state));
-  if (unavailable) return { file: unavailableFile("metadata-only", unavailable.reasonKind, unavailable.reason), bytes: 0 };
-  const bytes = texts.reduce((sum, text) => sum + Buffer.byteLength(text, "utf8"), 0);
-  if (bytes > LIMITS.safeBodyBytes) return { file: unavailableFile("metadata-only", "safe-size-limit"), bytes: 0 };
-  let patch;
-  try {
-    patch = await diffText(before.text ?? "", after.text ?? "");
-  } catch (error) {
-    if (error.code === "HOPE_PATCH_CLEANUP_FAILED") throw error;
-    return { file: unavailableFile("metadata-only", "patch-incomplete", "A complete patch could not be reconstructed and verified"), bytes: 0 };
+function unavailableFile(record, bodyState, reasonKind, reason = unavailableReason(reasonKind)) {
+  return { ...record, bodyReason: reason, bodyReasonKind: reasonKind, bodyState };
+}
+
+// The base side and the cleaned text pairs have independent byte budgets.
+// Reject private paths, binary files and special objects before requesting blobs.
+function* baseBatches(paths, changes, entries) {
+  let batch = [];
+  let size = 0;
+  for (const path of paths) {
+    const change = changes.get(path);
+    const record = { additions: change.additions ?? 0, deletions: change.deletions ?? 0, path, providerStatus: change.providerStatus };
+    const privateKind = redactionKind(path, []);
+    if (privateKind || change.binary) {
+      const file = privateKind
+        ? unavailableFile(record, "redacted", privateKind)
+        : unavailableFile(record, "metadata-only", "invalid-text");
+      batch.push({ file });
+      continue;
+    }
+    const entry = change.providerStatus === "added" ? undefined : entries.get(path);
+    const before = baseMetadata(entry);
+    if (!before && size + entry.size > LIMITS.safeBodyTotalBytes) {
+      yield batch;
+      batch = [];
+      size = 0;
+    }
+    if (!before) size += entry.size;
+    batch.push({ record, entry, before });
   }
-  // Mode-only or line-ending-only edits leave no text change to show.
-  if (patch === "") return { file: unavailableFile("metadata-only", "no-text-diff"), bytes: 0 };
-  let parsed;
+  if (batch.length) yield batch;
+}
+
+async function readBaseBatch(root, batch, options) {
+  const requests = batch.filter((item) => !item.file && !item.before);
+  if (!requests.length) return;
+  // Injected exec adapters may return only stdout, without a writable child stdin.
+  if (options.exec) {
+    for (const item of requests) item.before = await readBaseFile(root, item.entry, options);
+    return;
+  }
+  const output = await git(root, ["cat-file", "--batch"], {
+    encoding: "buffer",
+    input: requests.map(({ entry }) => `${entry.oid}\n`).join(""),
+    // Allow room for each object ID, type, decimal size and delimiters.
+    maxBuffer: LIMITS.safeBodyTotalBytes + requests.length * 100,
+  });
+  // Bodies are arbitrary bytes. Match the exact blob, size and terminator at
+  // each offset, including the final one, before passing any body to the reader.
+  let offset = 0;
+  for (const item of requests) {
+    const { oid, size } = item.entry;
+    const header = `${oid} blob ${size}\n`;
+    const start = offset + header.length;
+    const end = start + size;
+    if (output.toString("utf8", offset, start) !== header || output[end] !== 10) throw new Error("Invalid Git blob response");
+    item.before = { state: "bytes", bytes: output.subarray(start, end) };
+    offset = end + 1;
+  }
+  if (offset !== output.length) throw new Error("Unexpected Git blob response");
+}
+
+async function prepareFile(root, item) {
+  if (item.file) return item;
+  const { record } = item;
+  const before = asText(item.before);
+  const after = record.providerStatus === "removed" ? { state: "absent" } : asText(await readWorkingFile(root, record.path));
+  const texts = [before.text ?? "", after.text ?? ""];
+  const redaction = redactionKind(record.path, texts);
+  if (redaction) return { file: unavailableFile(record, "redacted", redaction) };
+  const unavailable = [before, after].find((side) => !["text", "absent"].includes(side.state));
+  if (unavailable) return { file: unavailableFile(record, "metadata-only", unavailable.reasonKind, unavailable.reason) };
+  const bytes = Buffer.byteLength(texts[0]) + Buffer.byteLength(texts[1]);
+  if (bytes > LIMITS.safeBodyBytes) return { file: unavailableFile(record, "metadata-only", "safe-size-limit") };
+  if (texts[0] === texts[1]) return { file: unavailableFile(record, "metadata-only", "no-text-diff") };
+  return { record, bytes, before: texts[0], after: texts[1] };
+}
+
+function patchedFile(record, patch) {
   try {
-    parsed = parsePatch(patch);
+    const { additions, deletions } = parsePatch(patch);
+    return { ...record, additions, bodyState: "included", deletions, patch };
   } catch {
-    return { file: unavailableFile("metadata-only", "patch-incomplete", "A complete patch could not be reconstructed and verified"), bytes: 0 };
+    return unavailableFile(record, "metadata-only", "patch-incomplete", "A complete patch could not be reconstructed and verified");
   }
-  return {
-    bytes: Buffer.byteLength(patch, "utf8"),
-    file: { ...record, additions: parsed.additions, bodyState: "included", deletions: parsed.deletions, patch },
-  };
+}
+
+async function collectFiles(root, paths, changes, base, options) {
+  const collected = [];
+  let total = 0;
+  let changedLines = 0;
+  let pending = [];
+  let pairBytes = 0;
+  async function flush() {
+    const pairs = pending.filter((item) => !item.file);
+    const patches = await diffTextPairs(pairs);
+    let index = 0;
+    for (const item of pending) {
+      const file = item.file ?? patchedFile(item.record, patches[index++]);
+      total += file.patch ? Buffer.byteLength(file.patch) : 0;
+      changedLines += file.additions + file.deletions;
+      if (total > LIMITS.safeBodyTotalBytes) throw new Error(`Safe changed-file text exceeds Hope's ${LIMITS.safeBodyTotalBytes}-byte limit`);
+      if (changedLines > LIMITS.changedLines) throw new Error(`The change has more than ${LIMITS.changedLines} changed lines; Hope supports ${LIMITS.changedLines}`);
+      collected.push(file);
+    }
+    pending = [];
+    pairBytes = 0;
+  }
+
+  for (const batch of baseBatches(paths, changes, base)) {
+    await readBaseBatch(root, batch, options);
+    for (const item of batch) {
+      const prepared = await prepareFile(root, item);
+      if (pairBytes + (prepared.bytes ?? 0) > LIMITS.safeBodyTotalBytes) await flush();
+      pending.push(prepared);
+      pairBytes += prepared.bytes ?? 0;
+    }
+  }
+  await flush();
+  return collected;
 }
 
 /** Capture the working tree (committed, staged, and unstaged) against merge-base HEAD <base>. */
@@ -270,8 +370,10 @@ export async function collectLocalChange({
   const root = await findRepositoryRoot(cwd, options);
   if (!root) throw new Error("Hope Diff needs a GitHub pull request or a Git repository with local changes");
   const baseRef = base === undefined ? await defaultBaseRef(root, options) : validRef(base);
-  const baseTip = await resolveCommit(root, baseRef, options);
-  const headRevision = await resolveCommit(root, "HEAD", options);
+  const [baseTip, headRevision] = await Promise.all([
+    resolveCommit(root, baseRef, options),
+    resolveCommit(root, "HEAD", options),
+  ]);
   const mergeBase = (await git(root, ["merge-base", headRevision, baseTip], options).catch(() => {
     throw new Error(`HEAD and ${baseRef} share no merge base`);
   })).trim();
@@ -280,20 +382,12 @@ export async function collectLocalChange({
   if (changes.size > LIMITS.changedFiles) throw new Error(`The change has ${changes.size} files; Hope supports ${LIMITS.changedFiles}`);
   const paths = [...changes.keys()].sort((left, right) => left.localeCompare(right, "en"));
   // Fingerprint before reading so an edit during capture cannot match the review later.
-  const digest = await workingTreeDigest(root, paths);
-  const baseFiles = await baseEntries(root, mergeBase, paths.filter((path) => !changes.get(path).untracked), options);
-  const commits = await commitTitles(root, mergeBase, options);
-  const collected = [];
-  let total = 0;
-  let changedLines = 0;
-  for (const path of paths) {
-    const { bytes, file } = await collectFile(root, path, changes.get(path), baseFiles, options);
-    total += bytes;
-    changedLines += file.additions + file.deletions;
-    if (total > LIMITS.safeBodyTotalBytes) throw new Error(`Safe changed-file text exceeds Hope's ${LIMITS.safeBodyTotalBytes}-byte limit`);
-    if (changedLines > LIMITS.changedLines) throw new Error(`The change has more than ${LIMITS.changedLines} changed lines; Hope supports ${LIMITS.changedLines}`);
-    collected.push(file);
-  }
+  const [digest, baseFiles, commits] = await Promise.all([
+    workingTreeDigest(root, paths),
+    baseEntries(root, mergeBase, paths.filter((path) => !changes.get(path).untracked), options),
+    commitTitles(root, mergeBase, options),
+  ]);
+  const collected = await collectFiles(root, paths, changes, baseFiles, options);
   if (await workingTreeDigest(root, paths) !== digest) {
     throw new Error("The working tree changed while Hope was capturing it; capture again");
   }
@@ -315,10 +409,12 @@ export async function collectLocalChange({
     const { patch: _patch, ...metadata } = file;
     return Object.freeze({ ...metadata, id, sourceIds });
   });
-  const remote = await git(root, ["remote", "get-url", "origin"], options).catch(() => "");
+  const [remote, dirtyPaths] = await Promise.all([
+    git(root, ["remote", "get-url", "origin"], options).catch(() => ""),
+    git(root, ["diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", "HEAD", "--"], options),
+  ]);
   const repository = githubRemote(remote);
-  const dirty = (await git(root, ["diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", "HEAD", "--"], options)) !== ""
-    || [...changes.values()].some((change) => change.untracked);
+  const dirty = dirtyPaths !== "" || [...changes.values()].some((change) => change.untracked);
   const value = {
     schemaVersion: CONTRACT_VERSION,
     capturedAt: clock().toISOString(),
