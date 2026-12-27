@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { registerTestTemporaryDirectoryCleanup } from "../test-support/temporary-directory.mjs";
 import { LIMITS } from "../plugins/hope/skills/diff/scripts/constants.mjs";
 import { parsePatch } from "../plugins/hope/skills/diff/scripts/patch.mjs";
-import { diffText } from "../plugins/hope/skills/diff/scripts/reconstruct-patch.mjs";
+import { diffText, diffTextPairs } from "../plugins/hope/skills/diff/scripts/reconstruct-patch.mjs";
 import { buildLayout } from "../plugins/hope/skills/diff/scripts/reader/layout.mjs";
 import { readerSnapshot } from "../plugins/hope/skills/diff/scripts/reader/snapshot.mjs";
 import { validateAnalysis } from "../plugins/hope/skills/diff/scripts/validate.mjs";
@@ -115,4 +115,19 @@ test("patch reconstruction preserves replacement files and reports cleanup owner
     },
   }), (error) => error.code === "HOPE_PATCH_CLEANUP_FAILED" && error.preservedPath.startsWith(directory));
   assert.equal(await readFile(replaced, "utf8"), "replacement");
+});
+
+test("incomplete directory output retries individual pairs without losing valid patches", async () => {
+  const pairs = [{ before: "one", after: "two" }, { before: "three", after: "four" }];
+  const patch = "@@ -1 +1 @@\n-one\n+two";
+  let calls = 0;
+  const patches = await diffTextPairs(pairs, {
+    execute: async () => {
+      calls++;
+      if (calls === 1) return { stdout: "incomplete" };
+      if (calls === 2) return { stdout: patch };
+      throw new Error("unavailable");
+    },
+  });
+  assert.deepEqual(patches, [patch, undefined]);
 });

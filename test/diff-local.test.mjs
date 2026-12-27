@@ -219,3 +219,32 @@ test("editing a head context file after it was collected makes the local review 
   await write(root, "notes/todo.txt", "write more tests\n");
   await assert.rejects(publishDiff(captured.runPath, dependencies), { code: "HOPE_DIFF_STALE" });
 });
+
+test("local capture keeps patch boundaries and paths across mixed text changes", async () => {
+  const root = await createTestTemporaryDirectory("hope-local-patches-");
+  await git(root, "init", "--quiet");
+  const paths = Array.from({ length: 70 }, (_, i) => `지역 ${i}.txt`);
+  for (const path of paths) await write(root, path, `old ${path}\n`);
+  await git(root, "add", ".");
+  await git(root, "commit", "--quiet", "-m", "Initial text");
+  for (const [index, path] of paths.entries()) {
+    const text = [`new ${path}`, `old ${path}\r\n`, token, "diff --git a/before/1 b/after/1\n@@ fake\n"][index % 4];
+    await write(root, path, text);
+  }
+  const { snapshot } = await collectLocalChange({ ...display, cwd: root, base: "HEAD" });
+  assert.equal(snapshot.files.length, paths.length);
+  for (const file of snapshot.files) {
+    const kind = paths.indexOf(file.path) % 4;
+    if (kind === 1 || kind === 2) {
+      assert.equal(file.bodyReasonKind, kind === 1 ? "no-text-diff" : "credential-pattern");
+      assert.deepEqual(file.sourceIds, []);
+      continue;
+    }
+    const source = snapshot.sources.find((item) => item.id === file.sourceIds[0]);
+    assert.equal(source.path, file.path);
+    assert.equal(source.text, kind === 0
+      ? `@@ -1 +1 @@\n-old ${file.path}\n+new ${file.path}\n\\ No newline at end of file`
+      : `@@ -1 +1,2 @@\n-old ${file.path}\n+diff --git a/before/1 b/after/1\n+@@ fake`);
+  }
+  assert.equal(JSON.stringify(snapshot).includes(token), false);
+});
