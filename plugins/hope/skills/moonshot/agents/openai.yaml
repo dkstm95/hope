@@ -1,0 +1,7 @@
+interface:
+  display_name: "Hope Moonshot"
+  short_description: "Test competing fixes and radical redesigns in parallel"
+  brand_color: "#3157FF"
+  default_prompt: "Use $hope:moonshot to try competing approaches to this bottleneck and verify the best result."
+policy:
+  allow_implicit_invocation: false

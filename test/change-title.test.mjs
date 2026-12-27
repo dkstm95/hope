@@ -99,7 +99,9 @@ test("the title workflow runs trusted code for pull request titles", async () =>
   );
   const titleCheck = workflow.indexOf("node tools/check-change-title.mjs");
 
-  assert.match(workflow, /pull_request_target:/u);
+  assert.match(workflow, /^  pull_request:$/mu);
+  assert.doesNotMatch(workflow, /pull_request_target:/u);
+  assert.match(workflow, /^permissions:\s+contents: read$/mu);
   assert.match(workflow, /types: \[opened, synchronize, reopened, edited\]/u);
   assert.match(
     workflow,

@@ -657,6 +657,7 @@ MARKS = {
     "diff": '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 3v18M6 9h3M15 15h3M16.5 13.5v3"/>',
     "whiplash": '<path d="M7 20.5h10L13.5 3.5h-3zM12 17l5-9"/>',
     "design": '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><rect x="7.5" y="7.5" width="9" height="9" rx="1"/>',
+    "moonshot": '<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM17 3v7m-3.5-3.5h7"/>',
     "write": '<path d="M4 20h4l11-11-4-4L4 16zM13 7l4 4"/>',
     "pr-writing": '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/>'
                   '<path d="M6 7.5v9M18 10.5c0 4-5 4-8 5.5"/>',
@@ -679,7 +680,7 @@ LABELS = {
         "flow_stages": ["Intent", "Build", "Review", "Submit"],
         "flow_chips": [
             [("align", "settle what changes the result"), ("design", "see the screen before it exists")],
-            [("write", "say it plainly")],
+            [("write", "say it plainly"), ("moonshot", "test competing solutions")],
             [("diff", "understand the change"), ("whiplash", "review, fix, verify, repeat")],
             [("pr-writing", "explain it to reviewers")],
         ],
@@ -748,7 +749,7 @@ LABELS = {
         "flow_stages": ["의도", "구현", "검토", "제출"],
         "flow_chips": [
             [("align", "결과를 바꿀 선택을 먼저 정합니다"), ("design", "만들기 전에 화면을 봅니다")],
-            [("write", "쉽게 씁니다")],
+            [("write", "쉽게 씁니다"), ("moonshot", "여러 해법을 비교합니다")],
             [("diff", "변경을 이해합니다"), ("whiplash", "리뷰, 수정, 검증을 반복합니다")],
             [("pr-writing", "리뷰어에게 설명합니다")],
         ],
@@ -815,14 +816,14 @@ LABELS = {
 TITLES = {
     "en": {
         "hero": ("Hope", "Hope, for Claude Code and Codex: keep your judgment and agency while AI does more of the work. See more, understand more, decide more."),
-        "flow": ("Where each skill works", "Align and Design at intent, Write while building, Diff and Whiplash at review, PR Writing at submission."),
+        "flow": ("Where each skill works", "Align and Design at intent, Write and Moonshot while building, Diff and Whiplash at review, PR Writing at submission."),
         "align": ("Align record", "An Align record with a goal and problem linked to evidence, checked detailed goals marked AI or User, decisions selected by the person or delegated, an item outside scope, and a version history."),
         "diff": ("Diff review", "A Diff review of local changes with the goal, AS-IS and TO-BE, impact, the change shape across three code groups, and review items to verify and decide."),
         "microworld": ("Diff microworld", "A Diff microworld with timeout, elapsed, and retry controls that compares the next retry before and after the change."),
     },
     "ko": {
         "hero": ("Hope", "Claude Code와 Codex용 Hope: AI가 일을 더 많이 맡아도 판단과 주도권은 사람에게 남깁니다. 더 보고, 더 이해하고, 더 결정합니다."),
-        "flow": ("스킬별 역할", "의도 단계의 Align과 Design, 구현 중의 Write, 검토 단계의 Diff와 Whiplash, 제출 단계의 PR Writing."),
+        "flow": ("스킬별 역할", "의도 단계의 Align과 Design, 구현 중의 Write와 Moonshot, 검토 단계의 Diff와 Whiplash, 제출 단계의 PR Writing."),
         "align": ("Align 기록", "근거가 연결된 목표와 문제, AI·유저로 표시된 상세 목표, 사용자가 선택하거나 위임한 결정, 범위 밖 항목, 버전 이력이 담긴 Align 기록."),
         "diff": ("Diff 리뷰", "로컬 변경의 목표, AS-IS와 TO-BE, 영향, 세 코드 묶음의 변경 구성, 검증하고 결정할 검토 항목을 보여 주는 Diff 리뷰."),
         "microworld": ("Diff 마이크로월드", "timeout, 경과 시간, 재시도 조작에 따라 다음 재시도를 변경 이전과 이후로 비교하는 Diff 마이크로월드."),

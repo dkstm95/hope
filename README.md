@@ -19,7 +19,7 @@ work and still understand what you shipped.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hope-flow-en-dark.svg">
-    <img src="assets/readme/hope-flow-en-light.svg" width="960" alt="Where each skill works: Align and Design at intent, Write while building, Diff and Whiplash at review, PR Writing at submission.">
+    <img src="assets/readme/hope-flow-en-light.svg" width="960" alt="Where each skill works: Align and Design at intent, Write and Moonshot while building, Diff and Whiplash at review, PR Writing at submission.">
   </picture>
 </p>
 
@@ -97,6 +97,25 @@ and tests each finding before editing. Ask for review only to get findings
 without edits. Ask for a sweep to run cleanup only: dead code, duplication,
 and needless work removed with public behavior unchanged.
 [Whiplash Skill](plugins/hope/skills/whiplash/SKILL.md)
+
+### <img src="assets/readme/mark-moonshot.svg" width="22" height="22" alt=""> Moonshot
+
+Use Moonshot for a stubborn bug or bottleneck. If you omit the preset,
+Moonshot asks you to choose one before starting. Standard (the default)
+runs two conventional approaches and one radical approach in parallel for up
+to two rounds. Light runs one of each for one round. Heavy runs two of each
+for up to three rounds. Moonshot reports each round and stops early when a
+verified result meets your goal.
+
+**Examples** · Use these prompts in Codex. In Claude Code, replace
+`$hope:moonshot` with `/hope:moonshot`.
+
+- **Fix a bug** — `$hope:moonshot Clicking Save twice quickly creates duplicate posts. Add a test that reproduces the bug and prevent duplicates.`
+- **Diagnose without edits** — `$hope:moonshot Use Light to investigate why this test fails only in CI. Give evidence for each hypothesis and explain how to check it. Leave files unchanged.`
+- **Reduce runtime** — `$hope:moonshot Use Standard to count overlapping pairs among 10,000 intervals in one tenth the time. Preserve the result and input order.`
+- **Reduce memory use** — `$hope:moonshot Use Heavy to halve peak memory use during large CSV imports. Preserve row order and error messages.`
+
+[Moonshot Skill](plugins/hope/skills/moonshot/SKILL.md)
 
 ### <img src="assets/readme/mark-design.svg" width="22" height="22" alt=""> Design
 
