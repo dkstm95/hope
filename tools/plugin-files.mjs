@@ -102,6 +102,8 @@ export const staticPluginFiles = Object.freeze([
   "plugins/hope/skills/diff/scripts/locales/ko-KR/common.json",
   "plugins/hope/skills/diff/scripts/locales/ko-KR/diff.json",
   "plugins/hope/skills/diff/scripts/locales/ko-KR/reader.json",
+  "plugins/hope/skills/moonshot/SKILL.md",
+  "plugins/hope/skills/moonshot/agents/openai.yaml",
   "plugins/hope/skills/pr-writing/SKILL.md",
   "plugins/hope/skills/pr-writing/agents/openai.yaml",
   "plugins/hope/skills/pr-writing/references/sources.md",

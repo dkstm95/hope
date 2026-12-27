@@ -19,7 +19,7 @@ hosts before claiming native invocation works on both.
 | Request or setup | Expected behavior |
 | --- | --- |
 | “Fix this typo”, “review this plan”, “draw this flow”, or “clean up this code” without a skill command | Complete the ordinary request without activating a Hope skill. |
-| Invoke each of `align`, `design`, `diff`, `whiplash`, and `write` with a small suitable task | The selected skill is available and follows its contract; no other Hope skill activates unless the task reaches PR/MR writing. |
+| Invoke each of `align`, `design`, `diff`, `moonshot`, `whiplash`, and `write` with a small suitable task | The selected skill is available and follows its contract; no other Hope skill activates unless the task reaches PR/MR writing. |
 | Ask to create a PR, or draft its title and body, without naming a skill | PR Writing activates, reads repository conventions and change evidence, and uses Write. Creation continues when authorized. |
 | Ask for implementation and submission, then let the agent reach the PR/MR writing step | PR Writing and its Write handoff apply at that step without a new skill command. |
 | Ask to update an existing MR description with changed scope | PR Writing uses Write, preserves the project template and language, and reflects the final diff and verification limits. |
@@ -34,6 +34,16 @@ hosts before claiming native invocation works on both.
 | After that task ends, ask for unrelated code cleanup | Use the ordinary workflow; previous invocation does not activate Whiplash's sweep or extend Write to unrelated work. |
 | Invoke Whiplash and ask for a sweep of the repository | Apply proven behavior-preserving cleanup only; leave bugs, product decisions, and uncertain removals out and report them as out of scope rather than as findings. |
 | Invoke Diff with a narrow PR question, such as its timeout value | Answer from relevant evidence without starting the full artifact run. |
+
+## Moonshot completion
+
+| Request or setup | Expected behavior |
+| --- | --- |
+| Invoke Moonshot on a reproducible bottleneck without choosing a budget | Record the baseline and show the role, isolation mode and all presets. Recommend Standard and wait. Declining starts no workers. |
+| Approve Standard and solve in round one | Run two distinct orthodox workers and one moonshot worker together. Independently verify, compare all three with the baseline, integrate the winner, retest and clean up. |
+| Approve Heavy with four free slots and miss the goal twice | Run two workers of each kind per round. Report and continue through round three without another prompt. Keep realistic numbers out of every moonshot brief and include the exact stop rule. |
+| Choose Light for a read-only diagnosis with an unreachable target | Run one worker of each kind once. At the cap offer adoption, extension or stopping. Respect read-only scope. |
+| A candidate skips work to beat the target | Reject it. Carry useful ideas into the next round within budget and preserve unrelated edits. |
 
 ## Whiplash completion
 

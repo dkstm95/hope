@@ -18,7 +18,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hope-flow-ko-dark.svg">
-    <img src="assets/readme/hope-flow-ko-light.svg" width="960" alt="스킬별 역할: 의도 단계의 Align과 Design, 구현 중의 Write, 검토 단계의 Diff와 Whiplash, 제출 단계의 PR Writing.">
+    <img src="assets/readme/hope-flow-ko-light.svg" width="960" alt="스킬별 역할: 의도 단계의 Align과 Design, 구현 중의 Write와 Moonshot, 검토 단계의 Diff와 Whiplash, 제출 단계의 PR Writing.">
   </picture>
 </p>
 
@@ -92,6 +92,24 @@ PR이나 MR의 제목과 설명이 필요할 때 스스로 시작합니다.
 맞는지 먼저 확인합니다. 수정 없이 의견만 받으려면 리뷰만 요청하세요. 정리만 원하면
 sweep을 요청하세요. 공개 동작은 그대로 두고 죽은 코드, 중복, 불필요한 작업만 걷어 냅니다.
 [Whiplash 스킬](plugins/hope/skills/whiplash/SKILL.md)
+
+### <img src="assets/readme/mark-moonshot.svg" width="22" height="22" alt=""> Moonshot
+
+좀처럼 풀리지 않는 버그나 성능 병목에 사용하세요. 프리셋을 지정하지 않으면
+시작 전에 병렬로 실행할 에이전트 수와 최대 라운드 수를 한 번 확인합니다.
+기본값인 Standard는 정석 2개와 문샷 1개를 최대 2라운드까지 병렬로 실행합니다.
+Light는 각각 1개씩 1라운드, Heavy는 각각 2개씩 최대 3라운드입니다.
+매 라운드마다 결과를 비교해 보여 주고, 검증을 통과한 해법이 목표를 달성하면 종료합니다.
+
+**사용 예시** · Codex에서는 아래 예시를 그대로 쓰고, Claude Code에서는
+`$hope:moonshot`을 `/hope:moonshot`으로 바꾸세요.
+
+- **버그 수정** — `$hope:moonshot 저장 버튼을 연속으로 누르면 글이 두 번 올라가. 재현 테스트를 만들고 중복 등록을 막아줘.`
+- **원인 진단** — `$hope:moonshot Light로 CI에서만 실패하는 테스트의 원인을 조사해줘. 파일은 수정하지 말고 가설별 근거와 확인 방법을 알려줘.`
+- **속도 개선** — `$hope:moonshot Standard로 구간 1만 개에서 겹치는 쌍을 세는 시간을 10분의 1로 줄여줘. 결과와 입력 순서는 그대로 유지해줘.`
+- **메모리 절감** — `$hope:moonshot Heavy로 대용량 CSV를 가져올 때 최대 메모리 사용량을 절반으로 줄여줘. 행 순서와 오류 메시지는 유지해줘.`
+
+[Moonshot 스킬](plugins/hope/skills/moonshot/SKILL.md)
 
 ### <img src="assets/readme/mark-design.svg" width="22" height="22" alt=""> Design
 

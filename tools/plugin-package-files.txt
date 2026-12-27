@@ -93,6 +93,8 @@ skills/diff/scripts/teaching-aids-v1.schema.json
 skills/diff/scripts/teaching-aids.mjs
 skills/diff/scripts/text.mjs
 skills/diff/scripts/validate.mjs
+skills/moonshot/SKILL.md
+skills/moonshot/agents/openai.yaml
 skills/pr-writing/SKILL.md
 skills/pr-writing/agents/openai.yaml
 skills/pr-writing/references/sources.md
