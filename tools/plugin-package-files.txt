@@ -3,6 +3,7 @@
 LICENSE
 assets/artifact-shell/client.mjs
 assets/artifact-shell/document.mjs
+assets/artifact-shell/font-subset.mjs
 assets/artifact-shell/locales.mjs
 assets/artifact-shell/locales/en-US/shell.json
 assets/artifact-shell/locales/ko-KR/shell.json

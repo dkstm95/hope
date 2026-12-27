@@ -461,9 +461,12 @@ Use three clear roles.
 | Wordmark and headings | Hope Sans Bold |
 | Code, commands, paths, and hashes | Hope Code, from D2Coding |
 
-Embed the fixed WOFF2 files in every offline artifact. Use a local sans-serif or
-monospace fallback only for characters that the bundled fonts do not contain,
-and do not synthesize a missing font weight.
+Embed self-contained WOFF2 subsets of the three bundled faces in Align and Diff.
+Preserve the outlines, spacing and shaping of the text in every view, including
+hidden content and interactive labels. Keep the full body face for free-form
+quiz answers. Use the original face if subsetting would lose coverage or
+increase size. Keep local fallback for unsupported characters and never
+synthesize a missing weight.
 
 Hope presents the converted files under Hope-owned family names because both
 source licenses reserve their original family names.

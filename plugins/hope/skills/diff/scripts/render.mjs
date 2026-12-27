@@ -1110,6 +1110,7 @@ export async function renderReview(review, { alternateLocale, fonts } = {}) {
     alternateLocale,
     colors: { dark: featureColors("dark"), light: featureColors("light") },
     fonts,
+    editableText: review.quiz.length > 0,
     identity: { name: "Diff", product: "DIFF", record: changeRecord(change) },
     locale: settings.locale,
     main: {

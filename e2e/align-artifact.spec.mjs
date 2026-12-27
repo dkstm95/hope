@@ -125,6 +125,12 @@ test.afterAll(async () => {
 test("Align presents one compact shared understanding with secondary history", async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 1168 });
   await page.goto(artifactUrl);
+  const fontStates = await page.evaluate(async () => {
+    const faces = [...document.fonts];
+    await Promise.all(faces.map((face) => face.load()));
+    return faces.map((face) => face.status);
+  });
+  expect(fontStates).toEqual(["loaded", "loaded", "loaded"]);
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("실패한 업로드 복구");
   await expect(page.locator("#intent-title")).toHaveText("01의도");

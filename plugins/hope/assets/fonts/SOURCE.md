@@ -1,6 +1,13 @@
 # Hope font sources
 
-Hope embeds fixed WOFF2 files so every offline artifact has the same type.
+Hope packages the original Hope WOFF2 files below. At render time the shared
+[font subsetter](../artifact-shell/font-subset.mjs) embeds the glyphs needed
+for each offline document. It preserves the font names, license records,
+glyph IDs, composite components, hints and layout tables.
+
+Only the three recorded hashes enable subsetting. When replacing a font,
+verify its WOFF2 table formats, Unicode mappings and substitution outputs
+before updating the hash list and glyph ranges. Other fonts stay intact.
 
 Unsupported characters still fall back to the local sans-serif or monospace
 font.
